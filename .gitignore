@@ -14,6 +14,7 @@ experiments/data/*_summary.md
 experiments/data/*.log
 experiments/data/runs/scenario-v1-repro-*/
 experiments/data/runs/scenario-v1-exact-*/
+notes/arm64_artifact/
 
 # Terraform state and caches
 infra/.terraform/

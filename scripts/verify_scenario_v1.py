@@ -316,7 +316,7 @@ def main() -> None:
             )
     else:
         header = (
-            "| k | G | Local x86 TW (us) | Local x86 FW (us) | Local x86 Speedup [95% CI] "
+            "| k | G | Local TW (us) | Local FW (us) | Local Speedup [95% CI] "
             "| Author Intel | Author Arm | Precompute W/(GTL) | Trace W/(GTL) "
             "| Pred (d_v+1)/L | d_v | Dev% |"
         )
@@ -332,7 +332,7 @@ def main() -> None:
                 f"| +{r['trace_dev_pct']:.2f}% |"
             )
     if "local_exact_speedup" in rows_out[0]:
-        print("\n=== EXACT_SUMS=TRUE VS EXACT_SUMS=FALSE (LOCAL x86_64) ===")
+        print(f"\n=== EXACT_SUMS=TRUE VS EXACT_SUMS=FALSE ({args.local_label}) ===")
         print("| k | G | f64 TW (us) | exact TW (us) | exact/f64 | f64 Speedup | exact Speedup |")
         print("|---:|---:|---:|---:|---:|---:|---:|")
         for r in rows_out:
