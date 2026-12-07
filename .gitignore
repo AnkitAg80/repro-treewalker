@@ -12,6 +12,8 @@ experiments/data/expedia.parquet
 experiments/data/raw/
 experiments/data/*_summary.md
 experiments/data/*.log
+experiments/data/runs/scenario-v1-repro-*/
+experiments/data/runs/scenario-v1-exact-*/
 
 # Terraform state and caches
 infra/.terraform/

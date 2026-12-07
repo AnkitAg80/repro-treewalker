@@ -15,6 +15,7 @@ on the search-level features, so cross-border searches, where
 
 import hashlib
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -63,11 +64,25 @@ SOURCES = {
     ),
 }
 
+# OpenML 42477 official Parquet mirror (used only when TREEWALKER_CREDIT_SOURCE=parquet,
+# because OpenML's legacy ARFF download URL returns HTTP 404).
+CREDIT_PARQUET_SOURCE = Source(
+    "https://openml.org/datasets/0004/42477/dataset_42477.pq",
+    "07d788ff41012cdf03d6b9d7471aaf4d446431f3a0aa960f5ddcda97c9fa37c0",
+    "dataset_42477.pq",
+)
+
+
+def _source(name: str) -> Source:
+    if name == "credit" and os.environ.get("TREEWALKER_CREDIT_SOURCE", "").lower() == "parquet":
+        return CREDIT_PARQUET_SOURCE
+    return SOURCES[name]
+
 
 def fetch(paths: Paths, name: str) -> Path:
     import pooch
 
-    src = SOURCES[name]
+    src = _source(name)
     return Path(
         pooch.retrieve(
             src.url,
@@ -80,7 +95,7 @@ def fetch(paths: Paths, name: str) -> Path:
 
 
 def source_record(name: str) -> dict[str, str]:
-    src = SOURCES[name]
+    src = _source(name)
     return {"url": src.url, "sha256": src.sha256}
 
 
@@ -590,8 +605,18 @@ CREDIT_TEST_FRAC = 0.2
 
 
 def load_credit(paths: Paths) -> tuple[np.ndarray, np.ndarray]:
-    """The OpenML ARFF body is CSV after ``@data``. Columns: id, x1..x23, y."""
-    text = fetch(paths, "credit").read_text()
+    """The OpenML ARFF body is CSV after ``@data``. Columns: id, x1..x23, y.
+    When TREEWALKER_CREDIT_SOURCE=parquet is set, loads the OpenML 42477 Parquet mirror."""
+    path = fetch(paths, "credit")
+    if path.suffix == ".pq":
+        df = pl.read_parquet(path)
+        expected = ["id", *CREDIT_FEATURES, "y"]
+        if df.columns != expected:
+            raise ValueError(f"expected columns {expected}, got {df.columns}")
+        X = df.select([pl.col(c).cast(pl.Float64) for c in CREDIT_FEATURES]).to_numpy()
+        y = df.select(pl.col("y").cast(pl.String).cast(pl.Float64)).to_numpy().ravel()
+        return np.ascontiguousarray(X, dtype=np.float64), np.ascontiguousarray(y, dtype=np.float64)
+    text = path.read_text()
     idx = text.lower().find("@data")
     if idx < 0:
         raise ValueError("ARFF has no @data marker")
