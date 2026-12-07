@@ -37,10 +37,10 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Checkout repository (with LFS results)
+      - name: Checkout repository (skip Git LFS — fork does not host 1.6 GB LFS data)
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
 
       - name: Record Arm64 host facts
         run: |
@@ -146,19 +146,26 @@ jobs:
           uv run treewalker-exp pack "experiments/data/runs/${RUN_ID}" --remove
           uv run treewalker-exp check-run --exact-sums on "experiments/data/runs/${RUN_ID}"
 
-      - name: Verify counters, work ratios, and compare against authors' Table 10
+      - name: Summarize Arm64 run and check work ratios (offline author comparison after download)
         run: |
           EXACT_ARGS=()
           if [ -d "experiments/data/runs/scenario-v1-exact-aarch64" ]; then
             EXACT_ARGS=(--exact-run experiments/data/runs/scenario-v1-exact-aarch64)
           fi
+          uv run treewalker-exp summarize experiments/data/runs/scenario-v1-repro-aarch64 \
+            > arm64-results/summarize_repro_aarch64.txt
           uv run python scripts/verify_scenario_v1.py \
+            --no-author \
             --local-run experiments/data/runs/scenario-v1-repro-aarch64 \
             --local-label arm64_gha \
             --local-arch arm \
             "${EXACT_ARGS[@]}" \
             --out-dir arm64-results | tee arm64-results/verification_summary.md
-          cat arm64-results/verification_summary.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            cat arm64-results/verification_summary.md
+            echo ""
+            echo "> Note: Committed Git LFS author Parquet files are not fetched on this runner (\`lfs: false\`). Download the \`treewalker-scenario-v1-arm64\` artifact and run \`scripts/verify_scenario_v1.py --local-run <path> --local-arch arm\` offline against the local LFS checkout to compare against the authors' \`scenario-v1-{x86_64,aarch64}\` tables and verify 0 counter diffs."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Arm64 benchmark artifact
         if: always()

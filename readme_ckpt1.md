@@ -14,7 +14,7 @@ This file summarizes every local change made on top of `Shopify/treewalker` @ ta
 
 ## 3. GitHub Actions Arm64 Benchmark Workflow (Draft, Not Pushed)
 - **WHERE**: `.github/workflows/arm64-bench.yml`
-- **WHAT**: `workflow_dispatch` workflow targeting `ubuntu-24.04-arm` that installs Rust `1.97.1` and Python `3.14`, runs `cargo test --release`, prepares and validates `scenario-v1` via `TREEWALKER_CREDIT_SOURCE=parquet`, executes the full 16-cell suite pinned to core 0 (`exact_sums=false` plus optional `exact_sums=true`), runs `check-run` and `scripts/verify_scenario_v1.py`, and uploads the packed Parquet runs and CSV/JSON summaries as a workflow artifact.
+- **WHAT**: `workflow_dispatch` workflow targeting `ubuntu-24.04-arm` (`lfs: false`, since our fork skips pushing the 1.6 GB Git LFS data) that installs Rust `1.97.1` and Python `3.14`, runs `cargo test --release`, prepares and validates `scenario-v1` via `TREEWALKER_CREDIT_SOURCE=parquet`, executes the full 16-cell suite pinned to core 0 (`exact_sums=false` plus optional `exact_sums=true`), runs `check-run`, `summarize`, and `scripts/verify_scenario_v1.py --no-author` (reading zero committed LFS Parquet files), and uploads the packed Parquet runs and CSV/JSON summaries as a workflow artifact for offline author-data comparison.
 - **HOW IT HELPS**: Enables zero-cost, independent Arm64 verification of the Table 10 Arm column in Checkpoint 2 without needing a GCE Axion VM.
 
 ## 4. Checkpoint 1 Notes, Summary Data & `.gitignore` Update

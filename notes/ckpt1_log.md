@@ -85,3 +85,8 @@ Date: 2026-12-07
    - Exported compact summaries `notes/local_x86_64_scenario_v1_comparison.{csv,json}` and copied raw packed runs to `experiments/data/runs/scenario-v1-{repro,exact}-x86_64/` (gitignored).
 3. Drafted `.github/workflows/arm64-bench.yml` targeting `ubuntu-24.04-arm` (`workflow_dispatch`, full 16-cell `scenario-v1` + optional `exact_sums=true` + artifact upload; not pushed).
 4. Ran Python test suite `uv run pytest -q`: **292/292 passed** (32.35s).
+
+## 8. Moderator (`t1r`) Review Fixes
+- Updated `.github/workflows/arm64-bench.yml`: set `lfs: false` (our fork `AnkitAg80/repro-treewalker` skips pushing the 1.6 GB LFS data), replaced the author-comparison step with `treewalker-exp summarize` + `scripts/verify_scenario_v1.py --no-author` so zero workflow steps touch committed `experiments/data/runs/*.parquet`, and documented running full author-data comparison offline after downloading the artifact.
+- Added `--no-author` mode to `scripts/verify_scenario_v1.py` and verified it passes with `--runs-dir /tmp/nonexistent-runs` (proving zero reads of committed LFS files) as well as `ruff check`.
+- Updated `notes/ckpt1_report.md` and `readme_ckpt1.md` to explicitly name `test_data.bin` (across all 16 cells) as the 16/144 files differing in SHA-256 and note that local `k=1`/`k=2` `G=128` speedups sitting above the authors' Intel Xeon 95% CIs are consistent with the claim on a different CPU.

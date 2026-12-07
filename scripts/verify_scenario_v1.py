@@ -126,25 +126,35 @@ def main() -> None:
     ap.add_argument("--exact-run", type=Path, default=None)
     ap.add_argument("--out-dir", type=Path, default=Path("notes"))
     ap.add_argument("--boot", type=int, default=1000)
+    ap.add_argument(
+        "--no-author",
+        action="store_true",
+        help="Skip reading committed author runs (for CI runners without Git LFS data).",
+    )
     args = ap.parse_args()
 
     runs_dir = args.runs_dir
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Authors' committed scenario-v1 (Intel merged with retime-r8, Arm)
-    auth_df = results.speedups(runs_dir, "scenario-v1", n_boot=args.boot)
-    auth_work = results.work(runs_dir, "scenario-v1")
-    auth_intel_tw, auth_intel_fw = _index_speedups(auth_df.filter(pl.col("arch") == "intel"))
-    auth_arm_tw, auth_arm_fw = _index_speedups(auth_df.filter(pl.col("arch") == "arm"))
+    auth_intel_tw: dict[str, dict[str, Any]] = {}
+    auth_intel_fw: dict[str, dict[str, Any]] = {}
+    auth_arm_tw: dict[str, dict[str, Any]] = {}
+    auth_arm_fw: dict[str, dict[str, Any]] = {}
+    if not args.no_author:
+        # Authors' committed scenario-v1 (Intel merged with retime-r8, Arm)
+        auth_df = results.speedups(runs_dir, "scenario-v1", n_boot=args.boot)
+        auth_work = results.work(runs_dir, "scenario-v1")
+        auth_intel_tw, auth_intel_fw = _index_speedups(auth_df.filter(pl.col("arch") == "intel"))
+        auth_arm_tw, auth_arm_fw = _index_speedups(auth_df.filter(pl.col("arch") == "arm"))
 
-    # Write reproduced author markdown tables (Tables 3 and 10)
-    (out_dir / "scenario_credit_intel_author.md").write_text(
-        tables.scenario_table(auth_df, auth_work, "intel")
-    )
-    (out_dir / "scenario_credit_arm_author.md").write_text(
-        tables.scenario_table(auth_df, auth_work, "arm")
-    )
+        # Write reproduced author markdown tables (Tables 3 and 10)
+        (out_dir / "scenario_credit_intel_author.md").write_text(
+            tables.scenario_table(auth_df, auth_work, "intel")
+        )
+        (out_dir / "scenario_credit_arm_author.md").write_text(
+            tables.scenario_table(auth_df, auth_work, "arm")
+        )
 
     # Local run (exact_sums=false, camera-ready protocol)
     local_df = results.speedups_one(args.local_run, args.local_arch, n_boot=args.boot)
@@ -157,18 +167,18 @@ def main() -> None:
         exact_df = results.speedups_one(args.exact_run, args.local_arch, n_boot=args.boot)
         exact_tw, exact_fw = _index_speedups(exact_df)
 
-    # Exact work-counter identity checks
-    w_auth_x86 = _work_metrics(runs_dir / "scenario-v1-x86_64")
-    w_auth_arm = _work_metrics(runs_dir / "scenario-v1-aarch64")
+    # Exact work-counter identity checks (skipped when --no-author is set)
     w_local = _work_metrics(args.local_run)
-
-    diff_auth_arch = _counter_diff(w_auth_x86, w_auth_arm)
-    diff_local_x86 = _counter_diff(w_local, w_auth_x86)
-    diff_exact_x86 = (
-        _counter_diff(_work_metrics(args.exact_run), w_auth_x86)
-        if args.exact_run is not None and args.exact_run.exists()
-        else None
-    )
+    diff_auth_arch: list[str] | None = None
+    diff_local_x86: list[str] | None = None
+    diff_exact_x86: list[str] | None = None
+    if not args.no_author:
+        w_auth_x86 = _work_metrics(runs_dir / "scenario-v1-x86_64")
+        w_auth_arm = _work_metrics(runs_dir / "scenario-v1-aarch64")
+        diff_auth_arch = _counter_diff(w_auth_x86, w_auth_arm)
+        diff_local_x86 = _counter_diff(w_local, w_auth_x86)
+        if args.exact_run is not None and args.exact_run.exists():
+            diff_exact_x86 = _counter_diff(_work_metrics(args.exact_run), w_auth_x86)
 
     cells_sorted = sorted(
         local_tw.keys(),
@@ -192,22 +202,27 @@ def main() -> None:
             "local_speedup": round(local_fw[cell]["speedup"], 3),
             "local_ci_lo": round(local_fw[cell]["lo"], 3),
             "local_ci_hi": round(local_fw[cell]["hi"], 3),
-            "author_intel_tw_us": round(auth_intel_tw[cell]["latency_us"], 3),
-            "author_intel_fw_us": round(auth_intel_fw[cell]["latency_us"], 3),
-            "author_intel_speedup": round(auth_intel_fw[cell]["speedup"], 3),
-            "author_intel_ci_lo": round(auth_intel_fw[cell]["lo"], 3),
-            "author_intel_ci_hi": round(auth_intel_fw[cell]["hi"], 3),
-            "author_arm_tw_us": round(auth_arm_tw[cell]["latency_us"], 3),
-            "author_arm_fw_us": round(auth_arm_fw[cell]["latency_us"], 3),
-            "author_arm_speedup": round(auth_arm_fw[cell]["speedup"], 3),
-            "author_arm_ci_lo": round(auth_arm_fw[cell]["lo"], 3),
-            "author_arm_ci_hi": round(auth_arm_fw[cell]["hi"], 3),
             "precompute_work_ratio": round(rf["precompute_work_ratio"], 6),
             "trace_work_ratio": round(rf["trace_work_ratio"], 6),
             "predicted_trace_ratio": round(rf["predicted_trace_ratio"], 6),
             "d_v": round(rf["d_v"], 6),
             "trace_dev_pct": round(rf["trace_dev_pct"], 3),
         }
+        if not args.no_author:
+            row.update(
+                {
+                    "author_intel_tw_us": round(auth_intel_tw[cell]["latency_us"], 3),
+                    "author_intel_fw_us": round(auth_intel_fw[cell]["latency_us"], 3),
+                    "author_intel_speedup": round(auth_intel_fw[cell]["speedup"], 3),
+                    "author_intel_ci_lo": round(auth_intel_fw[cell]["lo"], 3),
+                    "author_intel_ci_hi": round(auth_intel_fw[cell]["hi"], 3),
+                    "author_arm_tw_us": round(auth_arm_tw[cell]["latency_us"], 3),
+                    "author_arm_fw_us": round(auth_arm_fw[cell]["latency_us"], 3),
+                    "author_arm_speedup": round(auth_arm_fw[cell]["speedup"], 3),
+                    "author_arm_ci_lo": round(auth_arm_fw[cell]["lo"], 3),
+                    "author_arm_ci_hi": round(auth_arm_fw[cell]["hi"], 3),
+                }
+            )
         if cell in exact_tw:
             row["local_exact_tw_us"] = round(exact_tw[cell]["latency_us"], 3)
             row["local_exact_fw_us"] = round(exact_fw[cell]["latency_us"], 3)
@@ -233,14 +248,20 @@ def main() -> None:
     g128_trace_devs = [r["trace_dev_pct"] for r in g128_rows]
 
     local_run_meta = json.loads((args.local_run / "run.json").read_text())
+    counter_ok = True if diff_local_x86 is None else len(diff_local_x86) == 0
     summary = {
         "local_run": str(args.local_run),
         "local_label": args.local_label,
+        "author_comparison_included": not args.no_author,
         "local_host": local_run_meta.get("host", {}),
         "local_exact_sums": local_run_meta.get("run", {}).get("exact_sums"),
         "counter_identity": {
-            "author_x86_vs_author_arm_diffs": len(diff_auth_arch),
-            "local_f64_vs_author_x86_diffs": len(diff_local_x86),
+            "author_x86_vs_author_arm_diffs": (
+                len(diff_auth_arch) if diff_auth_arch is not None else None
+            ),
+            "local_f64_vs_author_x86_diffs": (
+                len(diff_local_x86) if diff_local_x86 is not None else None
+            ),
             "local_exact_vs_author_x86_diffs": (
                 len(diff_exact_x86) if diff_exact_x86 is not None else None
             ),
@@ -256,7 +277,7 @@ def main() -> None:
             "g128_trace_dev_pct_max": max(g128_trace_devs),
             "verdict": (
                 "SUPPORTED"
-                if (all_16_gt_1 and monotonic_in_g and g128_ge_2x and len(diff_local_x86) == 0)
+                if (all_16_gt_1 and monotonic_in_g and g128_ge_2x and counter_ok)
                 else "CHECK_FAILURES"
             ),
         },
@@ -278,21 +299,38 @@ def main() -> None:
     print("=== CLAIM CHECKS ===")
     print(json.dumps(summary["claim_checks"], indent=2))
     print()
-    header = (
-        "| k | G | Local x86 TW (us) | Local x86 FW (us) | Local x86 Speedup [95% CI] "
-        "| Author Intel | Author Arm | Precompute W/(GTL) | Trace W/(GTL) "
-        "| Pred (d_v+1)/L | d_v | Dev% |"
-    )
-    print(header)
-    print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    for r in rows_out:
-        print(
-            f"| {r['k']} | {r['G']} | {r['local_tw_us']:.2f} | {r['local_fw_us']:.2f} "
-            f"| {r['local_speedup']:.2f}x [{r['local_ci_lo']:.2f}, {r['local_ci_hi']:.2f}] "
-            f"| {r['author_intel_speedup']:.2f}x | {r['author_arm_speedup']:.2f}x "
-            f"| {r['precompute_work_ratio']:.3f} | {r['trace_work_ratio']:.3f} "
-            f"| {r['predicted_trace_ratio']:.3f} | {r['d_v']:.2f} | +{r['trace_dev_pct']:.2f}% |"
+    if args.no_author:
+        header = (
+            "| k | G | Local TW (us) | Local FW (us) | Local Speedup [95% CI] "
+            "| Precompute W/(GTL) | Trace W/(GTL) | Pred (d_v+1)/L | d_v | Dev% |"
         )
+        print(header)
+        print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for r in rows_out:
+            print(
+                f"| {r['k']} | {r['G']} | {r['local_tw_us']:.2f} | {r['local_fw_us']:.2f} "
+                f"| {r['local_speedup']:.2f}x [{r['local_ci_lo']:.2f}, {r['local_ci_hi']:.2f}] "
+                f"| {r['precompute_work_ratio']:.3f} | {r['trace_work_ratio']:.3f} "
+                f"| {r['predicted_trace_ratio']:.3f} | {r['d_v']:.2f} "
+                f"| +{r['trace_dev_pct']:.2f}% |"
+            )
+    else:
+        header = (
+            "| k | G | Local x86 TW (us) | Local x86 FW (us) | Local x86 Speedup [95% CI] "
+            "| Author Intel | Author Arm | Precompute W/(GTL) | Trace W/(GTL) "
+            "| Pred (d_v+1)/L | d_v | Dev% |"
+        )
+        print(header)
+        print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for r in rows_out:
+            print(
+                f"| {r['k']} | {r['G']} | {r['local_tw_us']:.2f} | {r['local_fw_us']:.2f} "
+                f"| {r['local_speedup']:.2f}x [{r['local_ci_lo']:.2f}, {r['local_ci_hi']:.2f}] "
+                f"| {r['author_intel_speedup']:.2f}x | {r['author_arm_speedup']:.2f}x "
+                f"| {r['precompute_work_ratio']:.3f} | {r['trace_work_ratio']:.3f} "
+                f"| {r['predicted_trace_ratio']:.3f} | {r['d_v']:.2f} "
+                f"| +{r['trace_dev_pct']:.2f}% |"
+            )
     if "local_exact_speedup" in rows_out[0]:
         print("\n=== EXACT_SUMS=TRUE VS EXACT_SUMS=FALSE (LOCAL x86_64) ===")
         print("| k | G | f64 TW (us) | exact TW (us) | exact/f64 | f64 Speedup | exact Speedup |")
