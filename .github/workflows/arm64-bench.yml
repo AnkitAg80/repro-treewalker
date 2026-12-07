@@ -1,0 +1,172 @@
+name: TreeWalker Arm64 scenario-v1 Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      exact_sums:
+        description: "TreeWalker LoadOptions::exact_sums ('false' matches camera-ready Table 10)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      min_rounds:
+        description: "Minimum A-B-B-A rounds per cell (camera-ready uses 4)"
+        required: false
+        default: "4"
+        type: string
+      cells_glob:
+        description: "Optional glob filter for cells (leave empty for all 16 scenario-v1 cells)"
+        required: false
+        default: ""
+        type: string
+      run_exact_comparison:
+        description: "Also run exact_sums=true side-by-side comparison"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  scenario-v1-arm64:
+    name: scenario-v1 (ubuntu-24.04-arm)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository (with LFS results)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Record Arm64 host facts
+        run: |
+          mkdir -p arm64-results
+          {
+            echo "=== uname -a ==="
+            uname -a
+            echo "=== lscpu ==="
+            lscpu
+            echo "=== free -h ==="
+            free -h
+            echo "=== /proc/cpuinfo (first 40 lines) ==="
+            head -n 40 /proc/cpuinfo
+          } | tee arm64-results/arm64-host-info.txt
+
+      - name: Install system build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libgomp1 cmake
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Sync Python 3.14 environment
+        run: |
+          uv python install 3.14
+          uv sync --locked
+
+      - name: Run treewalker-gbdt release tests
+        run: cargo test --release
+
+      - name: Prepare and validate scenario-v1 (OpenML 42477 Parquet mirror)
+        env:
+          TREEWALKER_CREDIT_SOURCE: parquet
+          OMP_WAIT_POLICY: PASSIVE
+        run: |
+          uv run treewalker-exp prepare --suite scenario-v1 --validate
+
+      - name: Run scenario-v1 benchmark pinned to core 0
+        env:
+          EXACT_SUMS: ${{ inputs.exact_sums || 'false' }}
+          MIN_ROUNDS: ${{ inputs.min_rounds || '4' }}
+          CELLS_GLOB: ${{ inputs.cells_glob || '' }}
+        run: |
+          RUN_ID="scenario-v1-repro-aarch64"
+          rm -rf "experiments/data/runs/${RUN_ID}"
+          CELL_ARGS=()
+          if [ -n "$CELLS_GLOB" ]; then
+            CELL_ARGS=(--cells "$CELLS_GLOB")
+          fi
+          uv run treewalker-exp run \
+            --suite scenario-v1 \
+            --run-id "$RUN_ID" \
+            --core 0 \
+            "${CELL_ARGS[@]}" \
+            --set "exact_sums=${EXACT_SUMS}" \
+            --set "min_rounds=${MIN_ROUNDS}" \
+            --set hardware_counters=false \
+            --set sentinel_every=0
+          uv run treewalker-exp pack "experiments/data/runs/${RUN_ID}" --remove
+          EXACT_CHECK="off"
+          if [ "$EXACT_SUMS" = "true" ]; then
+            EXACT_CHECK="on"
+          fi
+          uv run treewalker-exp check-run --exact-sums "$EXACT_CHECK" "experiments/data/runs/${RUN_ID}"
+
+      - name: Run optional exact_sums=true comparison
+        if: ${{ inputs.run_exact_comparison && (inputs.exact_sums || 'false') == 'false' }}
+        env:
+          MIN_ROUNDS: ${{ inputs.min_rounds || '4' }}
+          CELLS_GLOB: ${{ inputs.cells_glob || '' }}
+        run: |
+          RUN_ID="scenario-v1-exact-aarch64"
+          rm -rf "experiments/data/runs/${RUN_ID}"
+          CELL_ARGS=()
+          if [ -n "$CELLS_GLOB" ]; then
+            CELL_ARGS=(--cells "$CELLS_GLOB")
+          fi
+          uv run treewalker-exp run \
+            --suite scenario-v1 \
+            --run-id "$RUN_ID" \
+            --core 0 \
+            "${CELL_ARGS[@]}" \
+            --set exact_sums=true \
+            --set "min_rounds=${MIN_ROUNDS}" \
+            --set hardware_counters=false \
+            --set sentinel_every=0
+          uv run treewalker-exp pack "experiments/data/runs/${RUN_ID}" --remove
+          uv run treewalker-exp check-run --exact-sums on "experiments/data/runs/${RUN_ID}"
+
+      - name: Verify counters, work ratios, and compare against authors' Table 10
+        run: |
+          EXACT_ARGS=()
+          if [ -d "experiments/data/runs/scenario-v1-exact-aarch64" ]; then
+            EXACT_ARGS=(--exact-run experiments/data/runs/scenario-v1-exact-aarch64)
+          fi
+          uv run python scripts/verify_scenario_v1.py \
+            --local-run experiments/data/runs/scenario-v1-repro-aarch64 \
+            --local-label arm64_gha \
+            --local-arch arm \
+            "${EXACT_ARGS[@]}" \
+            --out-dir arm64-results | tee arm64-results/verification_summary.md
+          cat arm64-results/verification_summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Arm64 benchmark artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: treewalker-scenario-v1-arm64
+          path: |
+            arm64-results/
+            experiments/data/runs/scenario-v1-repro-aarch64/
+            experiments/data/runs/scenario-v1-exact-aarch64/
+          retention-days: 30
