@@ -15,7 +15,14 @@ pinned: false
 
 **Claim (Table 10, Appendix F):** On the credit-card scenario benchmark (`scenario-v1`, LightGBM `T=500`, `L=8`), TreeWalker beats its same-layout full walk in all 16 `(k, G)` configurations on both Intel and Arm, with `G=128` speedups of `15.15 / 12.82 / 10.32 / 8.12×` (Intel) and `9.21 / 8.38 / 7.37 / 6.22×` (Arm) for `k=1/2/4/8`, and deterministic trace work ratios converging to `(d_v + 1)/L`.
 
-**Verdict:** **Verified** on both **x86_64** (`12th Gen Intel Core i7-12700H`, WSL2 Ubuntu 26.04) and **Arm64** (`ARM Neoverse-N2`, GitHub Actions `ubuntu-24.04-arm`, run `47843518044`). All 16/16 cells beat full walk on both ISAs, rise monotonically with `G`, clear the `< 2×` falsification bar by 3.7–4.0×, and match the authors' committed `scenario-v1-{x86_64,aarch64}` runs with **0 integer differences across all 15 deterministic work-counter columns × 4 hosts**.
+**Verdict:** **Verified** on both **x86_64** (`12th Gen Intel Core i7-12700H`, WSL2 Ubuntu 26.04) and **Arm64** (`ARM Neoverse-N2`, GitHub Actions `ubuntu-24.04-arm`, run `47843518044`). All 16/16 cells beat full walk on both ISAs and rise monotonically with `G`. Our smallest `G=128` speedups are 8.01× (x86_64) and 7.45× (Arm64), well above the 2× falsification line. That line comes from the hackathon claim card, not from the paper, which claims speedup > 1 in all 16 cells. The paper already states that work counters are identical on its two machines (Table 3 caption). We extend this to **0 integer differences across all 15 work-counter columns on 4 hosts**: the authors' Xeon 8581C and Neoverse-V2, plus our i7-12700H and Neoverse-N2. Speedup magnitudes differ by CPU, as the paper's separate Intel and Arm columns already show.
+
+**Protocol differences from the paper (declared):**
+- Different machines (paper: GCE Xeon 8581C and Axion Neoverse-V2 with SMT off and all-core turbo).
+- SMT was on for our x86 host.
+- The sentinel cell and hardware counters were off (`sentinel_every=0`, `hardware_counters=false`).
+- We retrained the model instead of reusing the authors' shared artifact. The model, oracle and predictions match by hash, but `test_data.bin` differs by 1 ULP (`libm`).
+- The paper doesn't name the code flag `exact_sums`. We used `exact_sums=false`, which is the f64 per-row leaf addition the paper describes (§A.3) and the setting the camera-ready campaign uses. The library default is `true`.
 
 - **Paper:** [arXiv:2610.03939v2](https://arxiv.org/abs/2610.03939v2) (Karatay & Newman, NeurIPS 2026)
 - **Authors' code pin:** `Shopify/treewalker` @ tag `neurips2026-final` (`e7fdd9c`)

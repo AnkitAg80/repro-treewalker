@@ -120,11 +120,12 @@ def _verdict_markdown() -> str:
     return f"""
 ### Verdict: **VERIFIED** (x86_64 + Arm64)
 
-- **Claim (Table 10, `arXiv:2610.03939v2`):** On the credit-card scenario benchmark (`scenario-v1`, LightGBM `T=500, L=8`, `exact_sums=false`), TreeWalker beats its same-layout full walk across all 16 `(k, G)` cells on both Intel and Arm, with deterministic trace work ratios approaching `(d_v + 1)/L`.
+- **Claim (Table 10, `arXiv:2610.03939v2`):** On the credit-card scenario benchmark (LightGBM `T=500, L=8`), TreeWalker beats its same-layout full walk across all 16 `(k, G)` cells on both Intel and Arm, with deterministic trace work ratios approaching `(d_v + 1)/L`.
 - **`G = 128` speedups (`k = 1 / 2 / 4 / 8`, loaded from committed JSON):**
   - **Our x86_64 (`i7-12700H`, WSL2):** `{x86_g128}` vs. **Author Intel (`Xeon 8581C`):** `{ai_g128}`
   - **Our Arm64 (`Neoverse-N2`, GitHub Actions):** `{arm_g128}` vs. **Author Arm (`Neoverse-V2`):** `{aa_g128}`
-- **Falsification bar checks:**
+- **Our run:** the authors' `scenario-v1` runner with `exact_sums=false` (the code flag for the paper's f64 per-row leaf adds, §A.3) on our own machines. The protocol differences are listed in the README.
+- **Falsification checks** (the 2× line is the hackathon claim card's; the paper claims speedup > 1 in all 16 cells):
   - Beats full walk in all 16/16 cells: x86_64=`{x_cc['beats_full_walk_all_16']}`, Arm64=`{a_cc['beats_full_walk_all_16']}`
   - Monotonic rising with `G`: x86_64=`{x_cc['monotonic_rising_with_G']}`, Arm64=`{a_cc['monotonic_rising_with_G']}`
   - Min speedup at `G=128` (bar `>= 2.0×`): x86_64=`{x_cc['g128_min_speedup']:.2f}×`, Arm64=`{a_cc['g128_min_speedup']:.2f}×`
@@ -161,9 +162,9 @@ def make_speedup_chart(selected_k: str) -> go.Figure:
                     marker_color=color,
                 )
             )
-        fig.add_hline(y=2.0, line_dash="dash", line_color="crimson", annotation_text="Falsification bar (2x)")
+        fig.add_hline(y=2.0, line_dash="dash", line_color="crimson", annotation_text="Claim-card falsification line (2x)")
         fig.update_layout(
-            title="Table 10 Speedup at G=128 (exact_sums=false, 95% Bootstrap CIs)",
+            title="Speedup at G=128 (points match paper Table 10; 95% bootstrap CIs from measurement tables)",
             barmode="group",
             yaxis_title="Speedup over Same-Layout Full Walk (x)",
             xaxis_title="Perturbed features (k)",
