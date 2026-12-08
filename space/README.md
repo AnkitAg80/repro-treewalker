@@ -24,20 +24,21 @@ pinned: false
 
 ## Reproducing Start-to-Finish (`run_repro.py`)
 
-### 1. Quick Mode (Free 2-vCPU Space, `< 5 s`)
+### 1. Quick Mode (Free 2-vCPU Space, `< 10 s`)
 ```bash
-python space/run_repro.py --mode quick
+# From inside this Space directory (or `python space/run_repro.py --mode quick` from repo root):
+python run_repro.py --mode quick
 ```
-**Declared scale-down:** Free CPU Spaces (2 vCPU, no Rust toolchain) cannot compile and run the full 16-cell Rust timing suite in under 60 s. Quick mode (a) verifies every committed 16-cell x86_64 and Arm64 result and cross-ISA work-ratio identity from `notes/` (`data/`), and (b) executes a live deterministic Python work-counter simulation on a scaled-down ensemble (`T=64, L=8, 40 groups` vs. full `T=500, L=8, 2,000 groups`) showing `(d_v+1)/L` and `1/L` convergence in `< 2 s`.
+**Declared scale-down:** Free CPU Spaces (2 vCPU, no Rust toolchain) cannot compile and run the full 16-cell Rust timing suite in under 60 s. Quick mode (a) verifies every committed 16-cell x86_64 and Arm64 result and cross-ISA work-ratio identity from `notes/` (`data/`), and (b) executes a live deterministic Python work-counter simulation on a scaled-down ensemble (`T=64, L=8, 40 groups` vs. full `T=500, L=8, 2,000 groups`) showing `(d_v+1)/L` and `1/L` convergence in `< 10 s`.
 
-### 2. Full End-to-End Mode (Linux x86_64 or Arm64, `0 GPU-h`, `~0.35 CPU-h` cold)
-Requires Linux (`taskset` core pinning), Rust `1.97.1` (`rust-toolchain.toml`), `uv`, and Python `3.14` (`uv.lock`):
+### 2. Full End-to-End Mode (Linux x86_64 or Arm64, `0 GPU-h`)
+Requires Linux (`taskset` core pinning), Rust `1.97.1` (`rust-toolchain.toml`), `uv`, and Python `3.14` (`uv.lock`), run from the repository root:
 ```bash
 # Automatically sets TREEWALKER_CREDIT_SOURCE=parquet (OpenML 42477 Parquet mirror,
 # because the authors' legacy OpenML ARFF URL returns HTTP 404) and OMP_WAIT_POLICY=PASSIVE.
 python space/run_repro.py --mode full --core 0 --exact-sums false --min-rounds 4
 ```
-- **Measured full wall time:** ~10–15 min cold Rust/LTO build + **3m41s** (x86_64 i7-12700H) or **59s** (Arm64 Neoverse-N2) for all 16 cells (`~0.35 CPU-h` cold, `~0.06 CPU-h` warm, **0 T4 GPU-hours**).
+- **Measured full wall time (`exact_sums=false`):** **3m41s (`0.06 CPU-h`)** on x86_64 (`i7-12700H` WSL2, plus ~13.5 min first-time cold Rust/LTO build & data prep) and **59s (`0.016 CPU-h`)** on Arm64 (`Neoverse-N2` GitHub Actions); the optional `exact_sums=true` pass took **3m52s (`0.06 CPU-h`)** on x86_64 and **58s (`0.016 CPU-h`)** on Arm64 (**0 T4 GPU-hours**).
 - **Exact environment pins:** `rust-toolchain.toml` (`rustc 1.97.1`), `uv.lock` (Python `3.14`, `lightgbm==4.7.0`, `treelite==4.7.2`, `polars==1.44.2`), and `space/requirements.txt` (`gradio==6.33.0`, `plotly==7.2.0`, `pandas==3.1.2`, `numpy==2.5.5`).
 
 ## Takeaways (written by the human participant)

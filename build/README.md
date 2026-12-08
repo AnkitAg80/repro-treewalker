@@ -1,6 +1,8 @@
 ---
 pretty_name: "TreeWalker Cross-Host Benchmark Kit (arXiv:2610.03939)"
-license: mit
+license: other
+license_name: mit-and-cc-by-4.0
+license_link: LICENSE
 task_categories:
   - tabular-classification
   - other
@@ -59,7 +61,7 @@ This kit bundles:
 |---|---|---:|---|---|
 | `summary` *(default)* | `data/summary.parquet` | 96 | MIT | Per-`(host_id, exact_sums, k, G)` nested-median latencies, speedups, 95% bootstrap CIs, precompute & trace work ratios, `(d_v+1)/L`, `d_v`, and trace deviation % (64 `exact_sums=false` rows across 4 hosts + 32 `exact_sums=true` rows across 2 repro hosts). |
 | `hosts` | `data/hosts.parquet` | 4 | MIT | CPU model, ISA, OS kernel, `rustc`, `rustflags`, SMT state, pinned CPU, timer counter/Hz, and source commit per host. |
-| `counters` | `data/counters.parquet` | 384,000 | MIT | Raw per-group deterministic work counters (all 15 integer counter columns × 16 cells × 2 evaluators) across all 4 hosts (`exact_sums=false`) plus 2 repro hosts (`exact_sums=true`). |
+| `counters` | `data/counters.parquet` | 384,000 | MIT | Raw per-group deterministic work counters (15 integer counter columns; 4 hosts × 16 cells × 2 evaluators × 2,000 groups for `exact_sums=false` + 2 repro hosts for `exact_sums=true`). |
 | `samples` | `data/samples.parquet` | 1,717,760 | MIT | Raw per-group paired A-B-B-A timing samples (`ticks`, `timer_hz`, `block`, `batch`, `group`, `method`, `variant`) across all 4 hosts (`exact_sums=false`). |
 | `credit_dataset` | `data/credit_openml_42477.parquet` | 30,000 | CC BY 4.0 | Exact OpenML 42477 Parquet mirror of UCI Default of Credit Card Clients (Yeh & Lien, 2009; `id`, `x1..x23`, `y`). |
 

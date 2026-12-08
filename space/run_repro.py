@@ -19,8 +19,9 @@ Two modes:
       4. Runs the full 16-cell scenario-v1 benchmark pinned to core 0 (`exact_sums=false`,
          plus optional `exact_sums=true`), packs tables, runs `check-run`, and invokes
          `scripts/verify_scenario_v1.py`.
-      Expected wall time: ~10-15 min cold Rust/LTO build + 3m41s (x86_64 i7-12700H) or
-      ~1m (Arm64 Neoverse-N2) per 16-cell pass (~0.35 CPU-h total, 0 GPU-h).
+      Measured wall time (`exact_sums=false`): 3m41s (0.06 CPU-h) on x86_64 i7-12700H
+      (plus ~13.5 min first-time cold Rust/LTO build & prep) and 59s (0.016 CPU-h) on
+      Arm64 Neoverse-N2; optional `exact_sums=true` took 3m52s / 58s (0 GPU-h).
 """
 
 from __future__ import annotations

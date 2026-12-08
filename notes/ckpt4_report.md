@@ -52,3 +52,9 @@
 - Both `space/README.md`, `space/app.py`, and `build/README.md` contain clearly marked `## Takeaways (written by the human participant)` placeholder sections (no agent-written takeaways).
 - `space/README.md` and `space/app.py` include the Agent Trace Dataset link placeholder for the moderator to fill in upon Hub publication.
 - No files pushed or published; all changes committed locally on `main`.
+
+## 4. Review Fixes (Grok / `t1r`)
+- Corrected CPU-hour statements in `space/app.py`, `space/README.md`, and `space/run_repro.py` to separate exact measured timings (`3m41s` / `0.06 CPU-h` x86_64 vs `59s` / `0.016 CPU-h` Arm64 for `exact_sums=false`; `3m52s` / `58s` for `exact_sums=true`; ~13.5 min cold build & prep; `0 GPU-h`) and aligned quick-mode labels (`< 10 s`) and relative paths (`python run_repro.py --mode quick`).
+- Updated `build/README.md` YAML front-matter from `license: mit` to `license: other` (`license_name: mit-and-cc-by-4.0`, `license_link: LICENSE`) to accurately cover both MIT measurements and the CC BY 4.0 credit dataset mirror, with per-config licenses listed in the table.
+- Switched `space/app.py` from `demo.launch(server_name="127.0.0.1", server_port=7860)` to `demo.launch()` so HF Spaces' `GRADIO_SERVER_NAME=0.0.0.0` works out of the box.
+- Added `build/.gitattributes` marking `*.parquet` as Git LFS for HF Hub upload (`samples.parquet` is 12.4 MB > 10 MB non-LFS Hub limit). Re-tested all local checks cleanly.

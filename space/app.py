@@ -341,11 +341,11 @@ def build_demo() -> gr.Blocks:
                 )
                 gr.Plot(value=make_work_ratio_chart())
                 gr.Markdown(
-                    "### Interactive Quick Verifier (`< 5 s` on Free 2-vCPU Space)\n"
-                    "Runs `space/run_repro.py --mode quick`: checks committed 4-host JSON invariants and runs "
+                    "### Interactive Quick Verifier (`< 10 s` on Free 2-vCPU Space)\n"
+                    "Runs `run_repro.py --mode quick`: checks committed 4-host JSON invariants and runs "
                     "a live scaled-down (`T=64, L=8, 40 groups`) deterministic partial-evaluation work-counter check."
                 )
-                run_btn = gr.Button("Run Quick Verifier (< 5 s)", variant="primary")
+                run_btn = gr.Button("Run Quick Verifier (< 10 s)", variant="primary")
                 quick_out = gr.Code(label="Verifier Output", language="shell", lines=22)
                 run_btn.click(fn=run_quick_verifier_ui, inputs=[], outputs=[quick_out])
 
@@ -365,23 +365,26 @@ def build_demo() -> gr.Blocks:
 
             with gr.Tab("4. Reproduce Start-to-Finish"):
                 gr.Markdown(
-                    "### Start-to-Finish Commands (`space/run_repro.py`)\n\n"
-                    "#### Quick Mode (`< 5 s`, free 2-vCPU CPU Space)\n"
+                    "### Start-to-Finish Commands (`run_repro.py`)\n\n"
+                    "#### Quick Mode (`< 10 s`, free 2-vCPU CPU Space)\n"
                     "```bash\n"
-                    "python space/run_repro.py --mode quick\n"
+                    "# From inside the Space directory (or `python space/run_repro.py --mode quick` from repo root):\n"
+                    "python run_repro.py --mode quick\n"
                     "```\n\n"
-                    "#### Full Mode (Linux x86_64 or Arm64, `0 GPU-h`, `~0.35 CPU-h` cold / `~0.06 CPU-h` warm)\n"
+                    "#### Full Mode (Linux x86_64 or Arm64, `0 GPU-h`)\n"
                     "```bash\n"
-                    "# Sets TREEWALKER_CREDIT_SOURCE=parquet (OpenML 42477 Parquet mirror; ARFF returns 404)\n"
-                    "# and OMP_WAIT_POLICY=PASSIVE automatically.\n"
+                    "# From the repository root (sets TREEWALKER_CREDIT_SOURCE=parquet because OpenML's\n"
+                    "# legacy ARFF URL returns HTTP 404, and OMP_WAIT_POLICY=PASSIVE automatically):\n"
                     "python space/run_repro.py --mode full --core 0 --exact-sums false --min-rounds 4\n"
                     "```\n\n"
-                    "#### Honest Scale-Down Declaration\n"
+                    "#### Measured Runtime & Honest Scale-Down Declaration\n"
                     "- The **published verdict and all Table 10 numbers** come from **full, unscaled 16-cell Rust runs** "
-                    "(`T=500, L=8, 2,000 groups`, `min_rounds=4`, `exact_sums=false`, pinned to core 0) on both x86_64 "
-                    "(i7-12700H WSL2, 3m41s) and Arm64 (Azure Neoverse-N2 GitHub Actions, 59s).\n"
+                    "(`T=500, L=8, 2,000 groups`, `min_rounds=4`, `exact_sums=false`, pinned to core 0): "
+                    "**3m41s (`0.06 CPU-h`)** on x86_64 (`i7-12700H` WSL2, plus ~13.5 min cold Rust/LTO build & prep) "
+                    "and **59s (`0.016 CPU-h`)** on Arm64 (`Neoverse-N2` GitHub Actions); the optional `exact_sums=true` "
+                    "pass took **3m52s (`0.06 CPU-h`)** on x86_64 and **58s (`0.016 CPU-h`)** on Arm64 (**0 GPU-hours**).\n"
                     "- Only the Space's **interactive live demo button (`--mode quick`)** scales down the live Python "
-                    "work-counter check to `T=64, L=8, 40 groups` so it finishes in `< 5 s` on a free 2-vCPU Space.\n\n"
+                    "work-counter check to `T=64, L=8, 40 groups` so it finishes in `< 10 s` on a free 2-vCPU Space.\n\n"
                     "#### Pinned Environments\n"
                     "- **Space UI:** `space/requirements.txt` (`gradio==6.33.0`, `plotly==7.2.0`, `pandas==3.1.2`, `numpy==2.5.5`)\n"
                     "- **Full Rust/Python benchmark:** `rust-toolchain.toml` (`rustc 1.97.1`) + `uv.lock` (Python `3.14`)\n"
@@ -392,4 +395,4 @@ def build_demo() -> gr.Blocks:
 demo = build_demo()
 
 if __name__ == "__main__":
-    demo.launch(server_name="127.0.0.1", server_port=7860)
+    demo.launch()
